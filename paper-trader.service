@@ -1,0 +1,21 @@
+[Unit]
+Description=Pretend-money stock trader and its dashboard (port 8080)
+Wants=network-online.target
+After=network-online.target time-sync.target
+
+[Service]
+ExecStart=/usr/bin/python3 -I /opt/paper-trader/trader.py
+DynamicUser=yes
+StateDirectory=paper-trader
+StateDirectoryMode=0700
+Restart=always
+RestartSec=15
+Nice=10
+MemoryMax=150M
+ProtectHome=yes
+NoNewPrivileges=yes
+PrivateDevices=yes
+CapabilityBoundingSet=
+
+[Install]
+WantedBy=multi-user.target

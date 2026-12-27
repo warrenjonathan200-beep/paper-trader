@@ -1,0 +1,21 @@
+[Unit]
+Description=Asks Claude what the pretend-money trader should own
+Wants=network-online.target
+After=network-online.target paper-trader.service
+
+[Service]
+ExecStart=/usr/bin/python3 -I /opt/paper-trader/ai.py
+User=YOUR-USER
+Environment=HOME=/home/YOUR-USER DISABLE_AUTOUPDATER=1
+Restart=always
+RestartSec=30
+Nice=10
+MemoryMax=1G
+ProtectSystem=full
+PrivateTmp=yes
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+InaccessiblePaths=-/home/YOUR-USER/.ssh
+
+[Install]
+WantedBy=multi-user.target

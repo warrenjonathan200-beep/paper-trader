@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AI stock trader (pretend money)</title>
+<style>
+:root{color-scheme:light;--bg:#f4f5f7;--card:#fff;--ink:#191919;--dim:#666;--line:#e3e5e8;--bot:#257de0;--hold:#f47230;--wild:#00b894;--good:#006c10;--bad:#c02a2b}
+@media (prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#101113;--card:#191919;--ink:#efefef;--dim:#9c9c9c;--line:#303030;--bot:#338ced;--hold:#e76624;--wild:#00a888;--good:#3fc954;--bad:#f07070}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,sans-serif}
+main{max-width:1080px;margin:0 auto;padding:24px 16px 40px;display:grid;gap:16px}
+header{display:flex;flex-wrap:wrap;gap:4px 16px;align-items:baseline;justify-content:space-between}
+h1{font-size:20px;margin:0}h2{font-size:15px;margin:0 0 12px}.dim{color:var(--dim)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px;min-width:0}
+.top{display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px}.pick{display:flex;gap:8px}.pick button{font:inherit;font-weight:600;padding:9px 18px;border-radius:9px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}.pick button[aria-pressed=true]{background:var(--ink);color:var(--bg)}.name{display:flex;gap:8px;align-items:center;font-weight:600}.name i{width:18px;height:3px;border-radius:2px}.big{font-size:42px;font-weight:700;line-height:1.15}.mid{font-size:24px;font-weight:650}
+.good{color:var(--good)}.bad{color:var(--bad)}
+.scroll{overflow-x:auto}table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th{font-weight:500;color:var(--dim);font-size:13px}th,td{text-align:right;padding:8px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+th:first-child,td:first-child{text-align:left;padding-left:0}tr:last-child td{border-bottom:0}td.l,th.l{text-align:left}#trades td:last-child{white-space:normal;min-width:220px}
+.head{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;margin-bottom:8px}.head h2{margin:0 auto 0 0}
+.key{display:inline-flex;gap:7px;align-items:center;font-size:13px}.key i{width:18px;height:3px;border-radius:2px}
+#chart{position:relative;outline-offset:4px}svg{display:block;width:100%;height:280px}svg text{fill:var(--dim);font-size:12px}
+#tip{position:absolute;top:8px;pointer-events:none;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:13px;box-shadow:0 4px 14px #0003;display:none;white-space:nowrap}
+#tip div{display:flex;gap:7px;align-items:center}#tip i{width:14px;height:3px;border-radius:2px}
+#warn{display:none;border-color:var(--bad)}select{font:inherit;font-size:13px;padding:4px 8px;border-radius:7px;border:1px solid var(--line);background:var(--card);color:var(--ink)}
+@media(max-width:760px){.top{grid-template-columns:1fr}}
+</style></head><body><main>
+<header><h1>AI stock traders (pretend money)</h1><span class="dim" id="status">Loading…</span></header>
+<div class="card" id="warn"></div>
+<section class="top"><div class="card" id="c-careful"></div><div class="card" id="c-wild"></div><div class="card" id="c-spy"></div></section>
+<section class="card"><div class="head"><h2>Account value over time</h2>
+<span class="key"><i style="background:var(--bot)"></i>Careful AI</span><span class="key"><i style="background:var(--wild)"></i>Wild AI</span><span class="key"><i style="background:var(--hold)"></i>Just owning the S&amp;P 500</span>
+<select id="range" aria-label="Time range"><option value="0">All</option><option value="30">30 days</option><option value="7">7 days</option><option value="1">1 day</option></select></div>
+<div id="chart" tabindex="0" aria-label="Account value of both AIs and the S&P 500. Use the left and right arrow keys to read values."></div></section>
+<div class="pick"><button id="b-careful">Careful AI</button><button id="b-wild">Wild AI</button></div>
+<section class="card"><h2>What the AI is thinking</h2><div id="think"></div></section>
+<section class="card"><h2>What it has learned so far</h2><div id="learned"></div></section>
+<section class="card"><h2>Open positions</h2><div class="scroll"><table id="pos"></table></div></section>
+<section class="card"><h2>Waiting orders</h2><div class="scroll"><table id="wait"></table></div></section>
+<section class="card"><h2>Recent trades and dividends</h2><div class="scroll"><table id="trades"></table></div></section>
+<p class="dim" style="margin:0">Claude, an AI, makes every choice for both accounts. Three times each trading day it looks at price candles and the news, reviews how its past trades went, and decides what to own. It can also set stop-losses, profit targets and waiting buy orders, which the Pi checks every minute, and ask to be woken early up to 6 times a day, at a set time or when a stock's candles make a big move. <b>Careful AI</b> has safety rules it can't break: at least 60% stays in very safe Treasury-bill funds or cash, at most 30% goes in any one stock, any stock that falls 8% from its high is sold, and if the account drops to 95% of its best value, all stocks are sold. These keep losses small but can't rule them out. <b>Wild AI</b> has no such rules and can do what it wants, including leveraged funds and bitcoin funds, though it can't borrow. Buying and selling is free in this test, which real trading isn't quite. Yearly dividends are paid out in small daily amounts. No real money or broker is involved, and this isn't advice.</p>
+</main><script>
+"use strict";
+const $=id=>document.getElementById(id),NS="http://www.w3.org/2000/svg";let data=null,focus=-1;
+const money=(v,d=2)=>v==null?"–":(v<0?"−":"")+"$"+Math.abs(v).toLocaleString("en-US",{minimumFractionDigits:d,maximumFractionDigits:d});
+const signed=v=>v==null?"–":Math.abs(v)<.005?"$0.00":(v>0?"+":"")+money(v);
+const pct=v=>(v>0?"+":v<0?"−":"")+Math.abs(v).toFixed(2)+"%";
+const when=(t,o={month:"short",day:"numeric",hour:"numeric",minute:"2-digit"})=>new Date(t*1000).toLocaleString("en-US",o);
+const tone=v=>v>=.005?"good":v<=-.005?"bad":"";
+function put(id,text,v){const e=$(id);e.textContent=text;if(v!==undefined)e.className=e.className.split(" ")[0]+" "+tone(v)}
+function table(id,heads,rows,empty){const t=$(id);t.textContent="";const h=t.createTHead().insertRow();
+ heads.forEach(x=>{const c=document.createElement("th");c.textContent=x.replace("<","");if(x[0]=="<")c.className="l";h.append(c)});
+ const b=t.createTBody();if(!rows.length){const c=b.insertRow().insertCell();c.colSpan=heads.length;c.textContent=empty;c.className="dim";return}
+ rows.forEach(r=>{const w=b.insertRow();r.forEach((x,i)=>{const c=w.insertCell();const o=Array.isArray(x)?x:[x];c.textContent=o[0];c.className=(heads[i][0]=="<"?"l ":"")+(o[1]||"")})})}
+function el(n,a,p,t){const e=document.createElementNS(NS,n);for(const k in a)e.setAttribute(k,a[k]);if(t!=null)e.textContent=t;p.append(e);return e}
+let view=null;
+function chart(){const box=$("chart"),days=+$("range").value;let pts=data.history;if(days)pts=pts.filter(p=>p[0]>data.now-days*86400);
+ box.textContent="";view=null;if(pts.length<2){const d=document.createElement("div");d.className="dim";d.style.padding="60px 0";d.style.textAlign="center";d.textContent=data.hold==null?"The line starts when the market is next open.":"Not enough points yet. A new one is added every 5 minutes while the market is open.";box.append(d);return}
+ const W=Math.max(300,box.clientWidth),H=280,L=62,R=14,T=12,B=28,svg=el("svg",{viewBox:`0 0 ${W} ${H}`,role:"img","aria-hidden":"true"},box);
+ let lo=Math.min(...pts.map(p=>Math.min(p[1],p[2],p[3]))),hi=Math.max(...pts.map(p=>Math.max(p[1],p[2],p[3])));const pad=Math.max((hi-lo)*.12,.5);lo-=pad;hi+=pad;
+ // equal spacing per point, so nights and weekends don't leave gaps
+ const x=i=>L+(W-L-R)*i/(pts.length-1),y=v=>T+(H-T-B)*(hi-v)/(hi-lo);
+ const raw=(hi-lo)/4,mag=10**Math.floor(Math.log10(raw)),step=[1,2,5,10].map(k=>k*mag).find(k=>k>=raw),dec=step<1?2:0;
+ for(let v=Math.ceil(lo/step)*step;v<=hi;v+=step){el("line",{x1:L,x2:W-R,y1:y(v),y2:y(v),stroke:"var(--line)"},svg);el("text",{x:L-8,y:y(v)+4,"text-anchor":"end"},svg,money(v,dec))}
+ const span=pts.at(-1)[0]-pts[0][0],n=Math.min(W<600?3:6,pts.length);
+ for(let k=0;k<n;k++){const i=Math.round(k*(pts.length-1)/(n-1));el("text",{x:x(i),y:H-8,"text-anchor":k==0?"start":k==n-1?"end":"middle"},svg,when(pts[i][0],span<86400?{hour:"numeric",minute:"2-digit"}:{month:"short",day:"numeric"}))}
+ [[3,"--hold"],[2,"--wild"],[1,"--bot"]].forEach(([c,s])=>{el("polyline",{points:pts.map((p,i)=>x(i).toFixed(1)+","+y(p[c]).toFixed(1)).join(" "),fill:"none",stroke:`var(${s})`,"stroke-width":2,"stroke-linejoin":"round"},svg)});
+ const hair=el("line",{y1:T,y2:H-B,stroke:"var(--dim)",visibility:"hidden"},svg),dots=[["--bot",1],["--wild",2],["--hold",3]].map(([s,c])=>[el("circle",{r:4,fill:`var(${s})`,stroke:"var(--card)","stroke-width":2,visibility:"hidden"},svg),c]);
+ const tip=document.createElement("div");tip.id="tip";box.append(tip);view={pts,x,y,hair,dots,tip,W,L,R};if(focus>=0)show(Math.min(focus,pts.length-1))}
+function show(i){if(!view)return;focus=i;const v=view,p=v.pts[i],X=v.x(i);v.hair.setAttribute("x1",X);v.hair.setAttribute("x2",X);v.hair.setAttribute("visibility","visible");
+ v.dots.forEach(([d,c])=>{d.setAttribute("cx",X);d.setAttribute("cy",v.y(p[c]));d.setAttribute("visibility","visible")});
+ v.tip.textContent="";const h=document.createElement("div");h.className="dim";h.textContent=when(p[0]);v.tip.append(h);
+ [["--bot",p[1],"Careful AI"],["--wild",p[2],"Wild AI"],["--hold",p[3],"S&P 500"]].forEach(([s,a,n])=>{const r=document.createElement("div"),k=document.createElement("i"),b=document.createElement("b"),t=document.createElement("span");k.style.background=`var(${s})`;b.textContent=money(a);t.textContent=n;t.className="dim";r.append(k,b,t);v.tip.append(r)});
+ v.tip.style.display="block";const w=v.tip.offsetWidth;v.tip.style.left=(X+w+16>v.W?X-w-12:X+12)+"px"}
+function hide(){focus=-1;if(view){view.tip.style.display="none";view.hair.setAttribute("visibility","hidden");view.dots.forEach(d=>d[0].setAttribute("visibility","hidden"))}}
+$("chart").addEventListener("pointermove",e=>{if(!view)return;const r=$("chart").getBoundingClientRect(),v=view;show(Math.max(0,Math.min(v.pts.length-1,Math.round((e.clientX-r.left-v.L)/(v.W-v.L-v.R)*(v.pts.length-1)))))});
+$("chart").addEventListener("pointerleave",hide);$("chart").addEventListener("blur",hide);
+$("chart").addEventListener("keydown",e=>{if(!view||!/^Arrow(Left|Right)$/.test(e.key))return;e.preventDefault();const n=view.pts.length;show(focus<0?n-1:Math.max(0,Math.min(n-1,focus+(e.key=="ArrowLeft"?-1:1))))});
+$("range").addEventListener("change",()=>{focus=-1;chart()});addEventListener("resize",()=>data&&chart());
+let who="careful";for(const k of ["careful","wild"])$("b-"+k).addEventListener("click",()=>{who=k;if(data)draw()});
+function card(id,name,color,value,profit,lines){const c=$(id);c.textContent="";const add=(t,k)=>{const e=document.createElement("div");e.className=k;e.textContent=t;c.append(e);return e};
+ const n=add("","name"),i=document.createElement("i");i.style.background=`var(${color})`;n.append(i,name);add(signed(profit),"big "+tone(profit||0));add(value==null?"Starts when the market opens":money(value)+" ("+pct(profit/data.start*100)+")","mid");lines.forEach(t=>add(t,"dim"))}
+function draw(){const d=data,a=d.accounts[who],spy=d.hold==null?null:d.hold-d.start;
+ for(const [k,n,c] of [["careful","Careful AI","--bot"],["wild","Wild AI","--wild"]]){const x=d.accounts[k],g=spy==null?null:x.profit-spy;$("b-"+k).setAttribute("aria-pressed",k==who);
+  card("c-"+k,n,c,x.value,x.profit,[signed(x.today)+" today",money(x.invested)+" invested, "+money(x.cash)+" in cash",g==null?"":Math.abs(g)<.005?"Even with the S&P 500":money(Math.abs(g))+(g>0?" ahead of":" behind")+" the S&P 500",money(x.dividends)+" in dividends",x.floor==null?"No limits":money(x.safe)+" in safe funds and cash, floor "+money(x.floor)])}
+ card("c-spy","S&P 500, for comparison","--hold",d.hold,spy,["The same $1,000 left in an S&P 500 fund, with its dividends"]);
+ $("status").textContent=(d.open?"Market open until "+when(d.closes,{hour:"numeric",minute:"2-digit"}):d.opens>d.now?"Market opens "+when(d.opens,{weekday:"short",hour:"numeric",minute:"2-digit"}):"Market closed")+(d.priced?" · prices from "+when(d.priced,{hour:"numeric",minute:"2-digit"}):"");
+ $("warn").style.display=d.ok&&!d.accounts.careful.safe_only?"none":"block";$("warn").textContent=d.ok?(d.accounts.careful.safe_only?"⚠ The careful account reached its safety floor, so it's only in safe funds and cash until it recovers.":""):"⚠ The price feed isn't answering, so these numbers may be old. The AI won't trade until fresh prices are back.";
+ table("pos",["<Stock","Shares","Paid","Price now","Worth","Dividends","Stop","Target","Profit or loss"],a.stocks.filter(s=>s.shares).map(s=>[s.sym+"  "+s.name,s.shares.toFixed(4),money(s.cost),money(s.price),money(s.value),money(s.dividends),s.stop?money(s.stop):"",s.target?money(s.target):"",[signed(s.profit),tone(s.profit)]]),"Nothing right now. The AI is holding cash.");
+ const L=$("learned");L.textContent="";(a.lessons.length?a.lessons:["Nothing yet. It writes its own lessons once some trades have finished."]).forEach(t=>{const e=document.createElement("p");e.textContent=(a.lessons.length?"• ":"")+t;e.className=a.lessons.length?"":"dim";e.style.margin="0 0 8px";L.append(e)});
+ table("wait",["<Stock","<Buy when","Share of account","<Why"],a.waiting.map(w=>[w.symbol,w.below?"price falls to "+money(w.below):"price rises to "+money(w.above),w.percent+"%",w.reason]),"None right now. The AI can set these to buy at a certain price later the same day.");
+ table("trades",["<When","<What","<Stock","Shares","Price","Amount","Profit or loss","<Why"],a.trades.map(t=>[when(t.t),t.kind[0]+t.kind.slice(1).toLowerCase(),t.sym,t.shares?t.shares.toFixed(4):"",t.price?money(t.price,2):"",money(t.amount),t.profit==null?"":[signed(t.profit),tone(t.profit)],t.why]),"No trades yet.");
+ const T=$("think");T.textContent="";const say=(t,c)=>{const e=document.createElement("p");e.textContent=t;e.className=c||"";e.style.margin="0 0 10px";T.append(e)};
+ if(a.thinking)say("Deciding right now…","dim");if(a.plan.at&&a.plan.at>d.now)say("It asked to look again around "+when(a.plan.at,{hour:"numeric",minute:"2-digit"})+".","dim");if((a.plan.watch||[]).length)say("Watching for big candle moves in: "+a.plan.watch.join(", "),"dim");if(a.ai_error)say("⚠ Last attempt didn't work: "+a.ai_error,"bad");
+ a.decisions.slice(0,5).forEach(x=>{say(when(x.t)+" · "+(x.trades?x.trades+(x.trades==1?" trade":" trades"):"no trades")+(x.why_now?" · "+x.why_now:""),"dim");say(x.summary)});
+ if(!a.decisions.length&&!a.thinking)say("No decisions yet. The first comes when the market is open.","dim");
+ chart()}
+async function load(){try{const r=await fetch("/api/status",{cache:"no-store"});if(!r.ok)throw 0;data=await r.json();draw()}catch(e){$("warn").style.display="block";$("warn").textContent="⚠ Can't reach the Pi right now. Trying again shortly."}setTimeout(load,30000)}
+load();
+</script></body></html>
